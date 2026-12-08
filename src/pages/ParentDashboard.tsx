@@ -17,6 +17,7 @@ export function ParentDashboard() {
   const [tab, setTab] = useState<ParentTab>('resumen');
   const [state, setState] = useState<FamilyState>(() => loadFamilyState());
   const [newChildName, setNewChildName] = useState('');
+  const [payMonth, setPayMonth] = useState(() => new Date().toISOString().slice(0, 7));
 
   const selectedChild = state.children.find((c) => c.id === state.selectedChildId) ?? state.children[0] ?? null;
 
@@ -252,9 +253,26 @@ export function ParentDashboard() {
             ))}
           </div>
 
+          <div>
+            <label className="text-xs font-medium text-[#4B5563]">Mes que estás pagando</label>
+            <input
+              type="month"
+              value={payMonth}
+              onChange={(e) => setPayMonth(e.target.value)}
+              className="mt-1 w-full rounded-xl bg-[#F3F4F6] px-3 py-2 text-sm font-semibold outline-none"
+            />
+          </div>
+
           <button
             type="button"
-            onClick={() => persist(confirmChildPayment(state, selectedChild.id, selectedChild.currentPaymentMethod))}
+            onClick={() => {
+              const [y, m] = payMonth.split('-').map(Number);
+              const label =
+                y && m
+                  ? new Date(y, m - 1, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })
+                  : undefined;
+              persist(confirmChildPayment(state, selectedChild.id, selectedChild.currentPaymentMethod, label));
+            }}
             className="w-full rounded-full bg-[#5B21B6] py-3 text-sm font-semibold text-white"
           >
             Confirmar abono y guardar en historial
@@ -362,6 +380,20 @@ export function ParentDashboard() {
 
       {tab === 'historial' && (
         <div className="space-y-3">
+          {childHistory.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                persist({
+                  ...state,
+                  history: state.history.filter((h) => h.childId !== selectedChild?.id),
+                })
+              }
+              className="w-full rounded-2xl border border-[#FCA5A5] bg-[#FEE2E2] py-2 text-xs font-semibold text-[#DC2626]"
+            >
+              Vaciar historial de {selectedChild?.name}
+            </button>
+          )}
           {childHistory.length === 0 ? (
             <div className="rounded-2xl bg-white p-5 text-center text-xs text-[#6B7280] shadow-xs">
               No hay pagas registradas.
@@ -382,10 +414,9 @@ export function ParentDashboard() {
                   <button
                     type="button"
                     onClick={() => deleteHistoryItem(item.id)}
-                    className="text-[#DC2626] hover:opacity-75"
-                    title="Borrar registro"
+                    className="rounded-lg bg-[#FEE2E2] px-2 py-1 text-xs font-semibold text-[#DC2626]"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    Eliminar
                   </button>
                 </div>
               </div>

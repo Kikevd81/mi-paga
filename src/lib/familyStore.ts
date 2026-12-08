@@ -145,13 +145,20 @@ export function createNewFamilyState(familyName: string, firstChildName?: string
   return next;
 }
 
-export function confirmChildPayment(state: FamilyState, childId: string, method: PaymentMethod): FamilyState {
+export function confirmChildPayment(
+  state: FamilyState,
+  childId: string,
+  method: PaymentMethod,
+  customDateLabel?: string
+): FamilyState {
   const child = state.children.find((c) => c.id === childId);
   if (!child) return state;
 
   const bonus = calculateBonus(child.currentSavings, child.bonusPercent);
   const total = calculateTotalPayment(child.baseAmount, child.currentSavings, child.bonusPercent);
-  const dateLabel = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+  const dateLabel =
+    customDateLabel?.trim() ||
+    new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
 
   const newEntry: PaymentHistoryItem = {
     id: `h-${Date.now()}`,
