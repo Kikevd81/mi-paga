@@ -96,6 +96,39 @@ export function ParentDashboard() {
 
       {tab === 'resumen' && (
         <div className="space-y-4">
+          <div className="rounded-3xl bg-white p-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#111827]">Miembros de la familia</h2>
+              <button
+                type="button"
+                onClick={() => setTab('ajustes')}
+                className="text-xs font-semibold text-[#5B21B6] hover:underline"
+              >
+                + Gestionar
+              </button>
+            </div>
+            {state.children.length === 0 ? (
+              <p className="mt-2 text-xs text-[#6B7280]">No hay hijos añadidos todavía.</p>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {state.children.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => persist({ ...state, selectedChildId: c.id })}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      selectedChild?.id === c.id
+                        ? 'bg-[#5B21B6] text-white'
+                        : 'bg-[#F3F4F6] text-[#374151] hover:bg-[#E5E7EB]'
+                    }`}
+                  >
+                    {c.name} · {formatEuro(c.baseAmount)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           {!selectedChild ? (
             <div className="rounded-3xl bg-white p-5 text-center shadow-xs">
               <p className="text-sm font-semibold text-[#111827]">Aún no hay hijos en {state.familyName}</p>
@@ -109,41 +142,102 @@ export function ParentDashboard() {
               </button>
             </div>
           ) : (
-            <>
-              <div className="rounded-3xl bg-white p-5 shadow-xs">
+            <div className="rounded-3xl bg-white p-5 shadow-xs">
+              <div className="flex items-center justify-between">
                 <span className="rounded-full bg-[#EDE9FE] px-2.5 py-1 text-xs font-semibold text-[#5B21B6]">
                   {selectedChild.currentStatus === 'received_by_child' ? `Marcada por ${selectedChild.name}` : 'Programada'}
                 </span>
-                <p className="mt-3 text-sm font-semibold text-[#4B5563]">Próxima paga de {selectedChild.name}</p>
-                <p className="font-mono-num text-3xl font-bold text-[#111827]">
-                  {formatEuro(calculateTotalPayment(selectedChild.baseAmount, selectedChild.currentSavings, selectedChild.bonusPercent))}
-                </p>
-                <p className="mt-1 text-xs text-[#6B7280]">
-                  {formatEuro(selectedChild.baseAmount)} base + {formatEuro(calculateBonus(selectedChild.currentSavings, selectedChild.bonusPercent))} bonus ({selectedChild.bonusPercent} % sobre {formatEuro(selectedChild.currentSavings)})
-                </p>
                 <button
                   type="button"
-                  onClick={() => setTab('pagas')}
-                  className="mt-4 w-full rounded-full bg-[#5B21B6] py-3 text-sm font-semibold text-white"
+                  onClick={() => setTab('ajustes')}
+                  className="text-xs font-semibold text-[#5B21B6] hover:underline"
                 >
-                  Revisar y confirmar en Pagas →
+                  Editar importe
                 </button>
               </div>
-            </>
+              <p className="mt-3 text-sm font-semibold text-[#4B5563]">Próxima paga de {selectedChild.name}</p>
+              <p className="font-mono-num text-3xl font-bold text-[#111827]">
+                {formatEuro(calculateTotalPayment(selectedChild.baseAmount, selectedChild.currentSavings, selectedChild.bonusPercent))}
+              </p>
+              <p className="mt-1 text-xs text-[#6B7280]">
+                {formatEuro(selectedChild.baseAmount)} base + {formatEuro(calculateBonus(selectedChild.currentSavings, selectedChild.bonusPercent))} bonus ({selectedChild.bonusPercent} % sobre {formatEuro(selectedChild.currentSavings)})
+              </p>
+              <button
+                type="button"
+                onClick={() => setTab('pagas')}
+                className="mt-4 w-full rounded-full bg-[#5B21B6] py-3 text-sm font-semibold text-white"
+              >
+                Revisar y confirmar en Pagas →
+              </button>
+            </div>
+          )}
+
+          {state.familyCode === 'PAGA-482' && (
+            <button
+              type="button"
+              onClick={() => setState(clearToEmptyState())}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#FCA5A5] bg-[#FEE2E2] py-2.5 text-xs font-semibold text-[#DC2626]"
+            >
+              <Trash2 className="h-4 w-4" /> Borrar datos de demo y empezar de cero
+            </button>
           )}
         </div>
       )}
 
       {tab === 'pagas' && selectedChild && (
-        <div className="rounded-3xl bg-white p-5 shadow-xs">
-          <p className="font-mono-num text-3xl font-bold text-[#111827]">
-            {formatEuro(calculateTotalPayment(selectedChild.baseAmount, selectedChild.currentSavings, selectedChild.bonusPercent))}
-          </p>
-          <p className="mt-1 text-xs text-[#6B7280]">
-            {formatEuro(selectedChild.baseAmount)} base + {formatEuro(calculateBonus(selectedChild.currentSavings, selectedChild.bonusPercent))} bonus
-          </p>
+        <div className="space-y-4 rounded-3xl bg-white p-5 shadow-xs">
+          <div>
+            <p className="text-xs font-medium text-[#6B7280]">Dirigir paga a:</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {state.children.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => persist({ ...state, selectedChildId: c.id })}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                    selectedChild.id === c.id ? 'bg-[#5B21B6] text-white' : 'bg-[#F3F4F6] text-[#4B5563]'
+                  }`}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          <div className="mt-4 flex gap-2">
+          <div>
+            <p className="font-mono-num text-3xl font-bold text-[#111827]">
+              {formatEuro(calculateTotalPayment(selectedChild.baseAmount, selectedChild.currentSavings, selectedChild.bonusPercent))}
+            </p>
+            <p className="mt-1 text-xs text-[#6B7280]">
+              {formatEuro(selectedChild.baseAmount)} base + {formatEuro(calculateBonus(selectedChild.currentSavings, selectedChild.bonusPercent))} bonus
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-medium text-[#4B5563]">Paga base (€)</label>
+              <input
+                type="number"
+                min={1}
+                value={selectedChild.baseAmount}
+                onChange={(e) => updateSelectedChild({ baseAmount: Math.max(1, Number(e.target.value) || 1) })}
+                className="font-mono-num mt-1 w-full rounded-xl bg-[#F3F4F6] px-3 py-2 text-sm font-bold outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-[#4B5563]">Ahorro (€)</label>
+              <input
+                type="number"
+                min={0}
+                step="0.5"
+                value={selectedChild.currentSavings}
+                onChange={(e) => updateSelectedChild({ currentSavings: Math.max(0, Number(e.target.value) || 0) })}
+                className="font-mono-num mt-1 w-full rounded-xl bg-[#F3F4F6] px-3 py-2 text-sm font-bold outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex gap-2">
             {(['cash', 'bizum_transfer'] as PaymentMethod[]).map((method) => (
               <button
                 key={method}
@@ -161,7 +255,7 @@ export function ParentDashboard() {
           <button
             type="button"
             onClick={() => persist(confirmChildPayment(state, selectedChild.id, selectedChild.currentPaymentMethod))}
-            className="mt-4 w-full rounded-full bg-[#5B21B6] py-3 text-sm font-semibold text-white"
+            className="w-full rounded-full bg-[#5B21B6] py-3 text-sm font-semibold text-white"
           >
             Confirmar abono y guardar en historial
           </button>
