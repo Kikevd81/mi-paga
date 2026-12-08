@@ -1,18 +1,17 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import { loadFamilyState, saveFamilyState } from '../lib/familyStore';
+import { getCurrentMemberAndFamily } from '../lib/api';
+import { supabase } from '../lib/supabase';
 
 export function LoginPage() {
   const [params] = useSearchParams();
   const initialMode = params.get('mode') === 'parent' ? 'parent' : 'child';
   const [mode, setMode] = useState<'child' | 'parent'>(initialMode);
-  const [familyState] = useState(() => loadFamilyState());
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [familyCode, setFamilyCode] = useState(familyState.familyCode);
-  const [alias, setAlias] = useState(familyState.children[0]?.alias ?? '');
+  const [familyCode, setFamilyCode] = useState('');
+  const [alias, setAlias] = useState('');
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -21,47 +20,58 @@ export function LoginPage() {
   async function handleParentSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    if (!isSupabaseConfigured) {
-      navigate('/padres');
-      return;
-    }
     setLoading(true);
-    const { error: authErr } = await supabase.auth.signInWithPassword({ email, password });
-    setLoading(false);
-    if (authErr) {
-      setError('Email o contraseña incorrectos');
-      return;
+    try {
+      const { error: authErr } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (authErr) throw authErr;
+
+      const ctx = await getCurrentMemberAndFamily();
+      if (!ctx?.family) {
+        navigate('/crear-familia');
+      } else if (ctx.member?.role === 'child') {
+        navigate('/hija');
+      } else {
+        navigate('/padres');
+      }
+    } catch (err) {
+      setError((err as Error).message || 'Email o contraseña incorrectos');
+    } finally {
+      setLoading(false);
     }
-    navigate('/padres');
   }
 
   async function handleChildSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    if (pin.length < 4) {
-      setError('Introduce tu PIN de 4 a 6 dígitos');
+    if (!familyCode.trim() || !alias.trim() || pin.length < 4) {
+      setError('Introduce el código de tu familia, tu alias y tu PIN');
       return;
     }
-    if (!isSupabaseConfigured) {
-      const match = familyState.children.find(
-        (c) => c.alias.toLowerCase() === alias.trim().toLowerCase()
-      );
-      if (match) {
-        saveFamilyState({ ...familyState, selectedChildId: match.id });
-      }
-      navigate('/hija');
-      return;
-    }
+
     setLoading(true);
-    const { data, error: fnErr } = await supabase.functions.invoke('child-login', {
-      body: { familyCode, alias, pin },
-    });
-    setLoading(false);
-    if (fnErr || !data?.ok) {
-      setError(data?.error ?? 'No se pudo iniciar sesión');
-      return;
+    try {
+      const { data, error: fnErr } = await supabase.functions.invoke('child-login', {
+        body: { familyCode: familyCode.trim(), alias: alias.trim(), pin },
+      });
+      if (fnErr || !data?.ok || !data?.tokenHash) {
+        throw new Error(data?.error ?? 'Credenciales inválidas');
+      }
+
+      const { error: otpErr } = await supabase.auth.verifyOtp({
+        token_hash: data.tokenHash,
+        type: 'magiclink',
+      });
+      if (otpErr) throw otpErr;
+
+      navigate('/hija');
+    } catch (err) {
+      setError((err as Error).message || 'No se pudo iniciar sesión');
+    } finally {
+      setLoading(false);
     }
-    navigate('/hija');
   }
 
   return (
@@ -77,7 +87,10 @@ export function LoginPage() {
       <div className="mb-6 flex rounded-full bg-[#E5E7EB] p-1">
         <button
           type="button"
-          onClick={() => setMode('child')}
+          onClick={() => {
+            setError('');
+            setMode('child');
+          }}
           className={`flex-1 rounded-full py-2 text-sm font-semibold transition ${
             mode === 'child' ? 'bg-white text-[#5B21B6] shadow-xs' : 'text-[#6B7280]'
           }`}
@@ -86,7 +99,10 @@ export function LoginPage() {
         </button>
         <button
           type="button"
-          onClick={() => setMode('parent')}
+          onClick={() => {
+            setError('');
+            setMode('parent');
+          }}
           className={`flex-1 rounded-full py-2 text-sm font-semibold transition ${
             mode === 'parent' ? 'bg-white text-[#5B21B6] shadow-xs' : 'text-[#6B7280]'
           }`}
@@ -94,12 +110,6 @@ export function LoginPage() {
           Soy padre/madre
         </button>
       </div>
-
-      {!isSupabaseConfigured && (
-        <div className="mb-4 rounded-2xl bg-[#FEF3C7] p-3 text-xs text-[#B45309]">
-          Modo demo local: puedes entrar directamente o crear tu propia familia desde el inicio.
-        </div>
-      )}
 
       {error && <div className="mb-4 rounded-2xl bg-[#FEE2E2] p-3 text-xs text-[#DC2626]">{error}</div>}
 
@@ -110,9 +120,10 @@ export function LoginPage() {
             <label className="mb-1 block text-xs font-medium text-[#4B5563]">Correo electrónico</label>
             <input
               type="email"
+              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="padres@ejemplo.com"
+              placeholder="tu@email.com"
               className="w-full rounded-xl border border-[#D1D5DB] px-3 py-2.5 text-sm outline-none focus:border-[#5B21B6]"
             />
           </div>
@@ -120,6 +131,7 @@ export function LoginPage() {
             <label className="mb-1 block text-xs font-medium text-[#4B5563]">Contraseña</label>
             <input
               type="password"
+              required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
@@ -141,8 +153,10 @@ export function LoginPage() {
             <label className="mb-1 block text-xs font-medium text-[#4B5563]">Código de familia</label>
             <input
               type="text"
+              required
               value={familyCode}
               onChange={(e) => setFamilyCode(e.target.value.toUpperCase())}
+              placeholder="Ej. PAGA-4821"
               className="font-mono-num w-full rounded-xl border border-[#D1D5DB] px-3 py-2.5 text-sm uppercase outline-none focus:border-[#5B21B6]"
             />
           </div>
@@ -150,6 +164,7 @@ export function LoginPage() {
             <label className="mb-1 block text-xs font-medium text-[#4B5563]">Tu alias</label>
             <input
               type="text"
+              required
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
               placeholder="Ej. Lucas"
@@ -162,6 +177,7 @@ export function LoginPage() {
               type="password"
               inputMode="numeric"
               maxLength={6}
+              required
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
               placeholder="••••"

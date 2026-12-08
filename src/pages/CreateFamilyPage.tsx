@@ -1,42 +1,70 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { createNewFamilyState } from '../lib/familyStore';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { createFamilyForCurrentUser, getCurrentMemberAndFamily } from '../lib/api';
+import { supabase } from '../lib/supabase';
 
 export function CreateFamilyPage() {
   const navigate = useNavigate();
+  const [hasSession, setHasSession] = useState(false);
   const [familyName, setFamilyName] = useState('');
-  const [firstChild, setFirstChild] = useState('');
+  const [parentName, setParentName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    getCurrentMemberAndFamily().then((res) => {
+      if (res?.member && res?.family) {
+        navigate('/padres', { replace: true });
+      } else if (res?.user) {
+        setHasSession(true);
+      }
+    });
+  }, [navigate]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    setInfo('');
+
     if (!familyName.trim()) {
       setError('Escribe un nombre para tu familia');
       return;
     }
 
-    if (isSupabaseConfigured && email.trim() && password.length >= 6) {
-      setLoading(true);
-      const { error: signUpErr } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: { data: { family_name: familyName.trim(), role: 'owner' } },
-      });
-      setLoading(false);
-      if (signUpErr) {
-        setError(signUpErr.message);
-        return;
-      }
-    }
+    setLoading(true);
+    try {
+      if (!hasSession) {
+        if (!email.trim() || password.length < 6) {
+          setError('Introduce un email válido y una contraseña de al menos 6 caracteres');
+          setLoading(false);
+          return;
+        }
+        const { data, error: signUpErr } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+        });
+        if (signUpErr) throw signUpErr;
 
-    createNewFamilyState(familyName, firstChild);
-    navigate('/padres');
+        if (!data.session) {
+          setInfo(
+            'Cuenta creada. Revisa tu correo para confirmar el email y después entra en "Ya tengo familia · Iniciar sesión" para terminar de crear tu familia.'
+          );
+          setLoading(false);
+          return;
+        }
+      }
+
+      await createFamilyForCurrentUser(familyName, parentName);
+      navigate('/padres', { replace: true });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -52,10 +80,13 @@ export function CreateFamilyPage() {
       <form onSubmit={handleSubmit} className="space-y-4 rounded-3xl bg-white p-5 shadow-xs">
         <h1 className="text-xl font-bold text-[#111827]">Crear mi familia</h1>
         <p className="text-xs text-[#6B7280]">
-          Empieza desde cero con tus propios nombres. Luego podrás añadir más hijos o cambiar cualquier dato.
+          {hasSession
+            ? 'Ya has iniciado sesión. Ponle nombre a tu familia para generar tu código de acceso.'
+            : 'Crea tu cuenta de padre/madre y tu espacio familiar privado.'}
         </p>
 
         {error && <div className="rounded-2xl bg-[#FEE2E2] p-3 text-xs text-[#DC2626]">{error}</div>}
+        {info && <div className="rounded-2xl bg-[#D1FAE5] p-3 text-xs text-[#047857]">{info}</div>}
 
         <div>
           <label className="mb-1 block text-xs font-medium text-[#4B5563]">Nombre de la familia</label>
@@ -69,20 +100,20 @@ export function CreateFamilyPage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-[#4B5563]">Primer hijo/a (opcional)</label>
+          <label className="mb-1 block text-xs font-medium text-[#4B5563]">Tu nombre (padre/madre)</label>
           <input
             type="text"
-            value={firstChild}
-            onChange={(e) => setFirstChild(e.target.value)}
-            placeholder="Ej. Lucas"
+            value={parentName}
+            onChange={(e) => setParentName(e.target.value)}
+            placeholder="Ej. Enrique"
             className="w-full rounded-xl border border-[#D1D5DB] px-3 py-2.5 text-sm outline-none focus:border-[#5B21B6]"
           />
         </div>
 
-        {isSupabaseConfigured && (
+        {!hasSession && (
           <>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#4B5563]">Tu email (padre/madre)</label>
+              <label className="mb-1 block text-xs font-medium text-[#4B5563]">Tu email</label>
               <input
                 type="email"
                 value={email}
