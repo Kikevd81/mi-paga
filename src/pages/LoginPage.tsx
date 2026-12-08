@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { loadFamilyState, saveFamilyState } from '../lib/familyStore';
 
 export function LoginPage() {
   const [params] = useSearchParams();
   const initialMode = params.get('mode') === 'parent' ? 'parent' : 'child';
   const [mode, setMode] = useState<'child' | 'parent'>(initialMode);
+  const [familyState] = useState(() => loadFamilyState());
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [familyCode, setFamilyCode] = useState('PAGA-482');
-  const [alias, setAlias] = useState('Sofía');
+  const [familyCode, setFamilyCode] = useState(familyState.familyCode);
+  const [alias, setAlias] = useState(familyState.children[0]?.alias ?? '');
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -41,6 +43,12 @@ export function LoginPage() {
       return;
     }
     if (!isSupabaseConfigured) {
+      const match = familyState.children.find(
+        (c) => c.alias.toLowerCase() === alias.trim().toLowerCase()
+      );
+      if (match) {
+        saveFamilyState({ ...familyState, selectedChildId: match.id });
+      }
       navigate('/hija');
       return;
     }
@@ -89,7 +97,7 @@ export function LoginPage() {
 
       {!isSupabaseConfigured && (
         <div className="mb-4 rounded-2xl bg-[#FEF3C7] p-3 text-xs text-[#B45309]">
-          Modo demo local (sin `.env` de Supabase): puedes entrar directamente para probar las pantallas.
+          Modo demo local: puedes entrar directamente o crear tu propia familia desde el inicio.
         </div>
       )}
 
@@ -144,6 +152,7 @@ export function LoginPage() {
               type="text"
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
+              placeholder="Ej. Lucas"
               className="w-full rounded-xl border border-[#D1D5DB] px-3 py-2.5 text-sm outline-none focus:border-[#5B21B6]"
             />
           </div>

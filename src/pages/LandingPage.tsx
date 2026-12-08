@@ -44,10 +44,16 @@ export function LandingPage() {
           Entrar a mi familia
         </Link>
         <Link
-          to="/login?mode=parent"
+          to="/crear-familia"
           className="block w-full rounded-full bg-[#EDE9FE] py-3.5 text-center text-sm font-semibold text-[#5B21B6] hover:bg-[#DDD6FE]"
         >
-          Soy padre/madre · Entrar o crear familia
+          Soy padre/madre · Crear familia
+        </Link>
+        <Link
+          to="/login?mode=parent"
+          className="block w-full py-2 text-center text-xs font-semibold text-[#6B7280] hover:text-[#111827]"
+        >
+          Ya tengo familia · Iniciar sesión
         </Link>
       </div>
     </div>
